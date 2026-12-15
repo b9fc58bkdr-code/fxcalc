@@ -202,6 +202,12 @@ function press(k){
  if(k==="C"){expr="0";fresh=true}
  else if(k==="back"){expr=expr.length>1?expr.slice(0,-1):"0";if(expr==="-")expr="0"}
  else if(k==="="){const v=evaluate(expr);expr=isFinite(v)?String(+v.toFixed(10)):"0";fresh=true}
+ else if(k==="pct"){let i=expr.length;while(i>0&&/[\d.]/.test(expr[i-1]))i--;const num=expr.slice(i);let pre=expr.slice(0,i);
+  if(num&&num!=="."){let neg=false;if(pre.endsWith("-")&&(pre.length===1||isOp(pre[pre.length-2]))){neg=true;pre=pre.slice(0,-1)}
+   const n=parseFloat(num)*(neg?-1:1);const op=pre.slice(-1);
+   /* 200+10% = 200+20 ; 50×10% = 50×0.1 ; 10% = 0.1 */
+   const val=((op==="+"||op==="-")&&pre.length>1)?evaluate(pre.slice(0,-1))*n/100:n/100;
+   expr=pre+String(+val.toFixed(10));fresh=false}}
  else if(k==="pm"){const m=expr.match(/^(.*?)(-?)(\d*\.?\d*)$/);if(m){const pre=m[1];if(m[2]==="-"&&(pre===""||isOp(pre.slice(-1))))expr=pre+m[3];else expr=pre+"-"+m[3];if(expr==="-")expr="-0"}fresh=false}
  else if(isOp(k)){const l=expr.slice(-1);if(isOp(l))expr=expr.slice(0,-1)+k;else expr+=k;fresh=false}
  else if(k==="."){const last=expr.split(/[+\-×÷]/).pop();if(fresh){expr="0.";fresh=false}else if(!last.includes(".")){expr+=(last===""?"0.":".")}}
@@ -210,8 +216,8 @@ function press(k){
  render()}
 function render(){if(cur==="multi")renderMulti();else renderConv()}
 
-const KEYS=[["C","C","clr"],["pm","+/−","pm"],["back",'<svg viewBox="0 0 34 26"><path d="M11 3h19a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H11L2 13z" fill="currentColor" opacity=".9"/><path d="M15 8l9 10M24 8l-9 10" stroke="var(--key)" stroke-width="3" stroke-linecap="round"/></svg>','pm'],["÷","÷","op"],["7","7"],["8","8"],["9","9"],["×","×","op"],["4","4"],["5","5"],["6","6"],["-","−","op"],["1","1"],["2","2"],["3","3"],["+","+","op"],["0","0","z"],[".","."],["=","=","op"]];
-const PADH=KEYS.map(([k,l,c])=>`<button data-k="${k}" class="${c||""}" aria-label="${k==="back"?"Delete":k==="pm"?"Plus minus":k}">${l}</button>`).join("");
+const KEYS=[["C","C","clr"],["pct","%","pm"],["back",'<svg viewBox="0 0 34 26"><path d="M11 3h19a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H11L2 13z" fill="currentColor" opacity=".9"/><path d="M15 8l9 10M24 8l-9 10" stroke="var(--key)" stroke-width="3" stroke-linecap="round"/></svg>','pm'],["÷","÷","op"],["7","7"],["8","8"],["9","9"],["×","×","op"],["4","4"],["5","5"],["6","6"],["-","−","op"],["1","1"],["2","2"],["3","3"],["+","+","op"],["0","0","z"],[".","."],["=","=","op"]];
+const PADH=KEYS.map(([k,l,c])=>`<button data-k="${k}" class="${c||""}" aria-label="${k==="back"?"Delete":k==="pct"?"Percent":k}">${l}</button>`).join("");
 for(const id of["pad","pad2"]){$(id).innerHTML=PADH;$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(b)press(b.dataset.k)})}
 
 function renderConv(){
@@ -307,7 +313,7 @@ $("quad").addEventListener("click",e=>{const p=e.target.closest("[data-qp]");if(
 document.querySelector("nav").addEventListener("click",e=>{const b=e.target.closest("button");if(b)go(b.dataset.v)});
 
 /* keyboard support */
-addEventListener("keydown",e=>{if($("sheet").classList.contains("show")){if(e.key==="Escape")closePick();return}const m={"*":"×","/":"÷","Enter":"=","Backspace":"back","Escape":"C"};const k=m[e.key]||e.key;if((cur==="conv"||cur==="multi")&&("0123456789.+-×÷=".includes(k)&&k.length===1||k==="back"||k==="C")){e.preventDefault();press(k)}});
+addEventListener("keydown",e=>{if($("sheet").classList.contains("show")){if(e.key==="Escape")closePick();return}const m={"*":"×","/":"÷","Enter":"=","Backspace":"back","Escape":"C","%":"pct"};const k=m[e.key]||e.key;if((cur==="conv"||cur==="multi")&&("0123456789.+-×÷=".includes(k)&&k.length===1||k==="back"||k==="C"||k==="pct")){e.preventDefault();press(k)}});
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTheme);
 /* keypad: same size and position on every calculator screen, measured from the main screen */
