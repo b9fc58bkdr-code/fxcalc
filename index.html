@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zz06ZhlGp/vMJ2MIAnRb6SJLiisV11wuqxxM59h1nDM='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; manifest-src 'self'; connect-src https://open.er-api.com https://cdn.jsdelivr.net https://latest.currency-api.pages.dev https://api.frankfurter.dev https://api.frankfurter.app; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Currency calc</title>
 <meta name="claude:search" content="A currency converter with a built-in calculator keypad, styled like a native iPhone app. Type an amount or a sum in one currency and see it converted instantly, pick from four quick favourite pairs, view an exchange rate chart and manage favourites. Dark slate and mint green in dark mode, white and mint in light mode, following the system theme.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
@@ -115,11 +116,21 @@ header h1{font-size:22px;font-weight:800;margin:0;flex:1;letter-spacing:-.01em}
 .sm:disabled{opacity:.35}
 .add{width:100%;background:var(--acc);color:var(--accink);font-weight:700;border-radius:16px;padding:14px;margin-top:6px;font-size:16px}
 .hint{font-size:14px;color:var(--mute);margin:4px 2px 12px}
+.sh3{font-size:17px;margin:26px 2px 4px}
+.hl{display:block;width:100%;text-align:left;padding:10px 0;border-top:1px solid var(--line);min-height:48px}
+.hl:first-child{border-top:0}
+.hl b{display:block;font-size:15px;font-variant-numeric:tabular-nums}
+.hl span{font-size:13px;color:var(--mute)}
+.btn2{width:100%;background:var(--key);border-radius:14px;padding:12px;font-weight:600;margin:6px 0;min-height:46px}
+.btn2.warn{color:var(--red)}
 </style>
 <section class="view" id="v-favs"><div class="scrollv">
 <p class="hint">Your first four favourites appear as quick buttons on the converter. Use the arrows to choose which four.</p>
 <div id="flist"></div>
 <button class="add" id="fadd">Add current pair</button>
+<h3 class="sh3">Multi convert sets</h3>
+<p class="hint">Tap the heart on the $₹ screen to save a set of four currencies.</p>
+<div id="mflist"></div>
 </div></section>
 
 <style>
@@ -137,7 +148,9 @@ select{font:inherit;font-size:16px;color:var(--ink);background:var(--key);border
 <div class="sr"><span>Decimal places</span><select id="dec"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></div>
 <div class="sr"><span>Rates</span><span class="small" id="src"></span></div>
 </div>
-<div class="set"><p class="small">Live rates come from ExchangeRate-API's free feed (160+ currencies, updated daily), with the free fawazahmed0 currency data as backup. Charts use European Central Bank history where it exists, and daily snapshots for other currencies such as EGP. When the app can't reach the internet it uses the last rates it saved, or built-in approximate rates.</p></div>
+<div class="set"><h3>History</h3><p class="small" style="margin:4px 0 6px">Conversions from both screens are saved automatically. Tap one to open it again.</p><div id="hlist"></div><button class="btn2 warn" id="hclear">Clear history</button></div>
+<div class="set"><h3>Backup</h3><p class="small" style="margin:4px 0 6px">Favourites, sets, history and settings are stored only on this phone. Removing the Home Screen icon deletes them, so save a backup to Files or iCloud Drive.</p><button class="btn2" id="bexp">Save backup</button><button class="btn2" id="bimp">Restore from backup</button><input type="file" id="bfile" accept=".json,application/json" hidden></div>
+<div class="set"><p class="small">Live rates come from ExchangeRate-API's free feed (160+ currencies, updated daily), with the free fawazahmed0 currency data as backup. When the app can't reach the internet it uses the last rates it saved, or built-in approximate rates.</p></div>
 </div></section>
 
 <style>
@@ -179,7 +192,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem("fxc_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("fxc_"+k,JSON.stringify(v))}catch(e){}}};
 
-let S={pair:ls.get("pair",["USD","INR"]),favs:ls.get("favs",[["USD","INR"],["EUR","INR"],["USD","EUR"],["GBP","INR"]]),theme:ls.get("theme","auto"),dec:ls.get("dec",2),multi:ls.get("multi",["USD","INR","EUR","EGP"])};
+let S={pair:ls.get("pair",["USD","INR"]),favs:ls.get("favs",[["USD","INR"],["EUR","INR"],["USD","EUR"],["GBP","INR"]]),theme:ls.get("theme","auto"),dec:ls.get("dec",2),multi:ls.get("multi",["USD","INR","EUR","EGP"]),mfavs:ls.get("mfavs",[]),hist:ls.get("hist",[])};
 let rates=ls.get("rates",null);// {base:USD, date, r:{}}
 let src=rates?"saved":"offline";
 if(!rates)rates={date:null,r:OFF};else rates.r={...OFF,...rates.r};
@@ -212,6 +225,7 @@ function press(k){
  else if(isOp(k)){const l=expr.slice(-1);if(isOp(l))expr=expr.slice(0,-1)+k;else expr+=k;fresh=false}
  else if(k==="."){const last=expr.split(/[+\-×÷]/).pop();if(fresh){expr="0.";fresh=false}else if(!last.includes(".")){expr+=(last===""?"0.":".")}}
  else{if(fresh||expr==="0"){expr=k;fresh=false}else if(expr.endsWith("-0")&&!expr.includes(".",expr.length-2)){expr=expr.slice(0,-1)+k}else{const last=expr.split(/[+\-×÷]/).pop();if(last.replace(".","").length>=12)return;expr+=k}}
+ if(k==="=")logHist();else if(k!=="C")schedHist();
  if(navigator.vibrate)try{navigator.vibrate(5)}catch(e){}
  render()}
 function render(){if(cur==="multi")renderMulti();else renderConv()}
@@ -230,8 +244,8 @@ function renderConv(){
   $("r"+i).classList.toggle("act",i===act);
   $("a"+i).textContent=i===act?(hasOp?fmt(v,S.dec):pretty(expr)):fmt(other,S.dec);
   $("e"+i).textContent=i===act&&hasOp?expr.replace(/-/g,"−"):"";}
- const isF=S.favs.some(f=>f[0]===a&&f[1]===b);$("fav").classList.toggle("on",isF);
- $("fav").querySelector("path").setAttribute("fill",isF?"currentColor":"none");
+ const isF=S.favs.some(f=>f[0]===a&&f[1]===b);setHeart(isF);
+
  renderQuick()}
 function pretty(s){const neg=s.startsWith("-");let t=neg?s.slice(1):s;const[ip,dp]=t.split(".");const n=Number(ip||0).toLocaleString();return(neg?"−":"")+n+(dp!==undefined?"."+dp:"")}
 
@@ -249,7 +263,7 @@ $("swap").addEventListener("click",e=>{e.stopPropagation();setPair([S.pair[1],S.
 
 /* favourites */
 function addFav(){const[a,b]=S.pair;if(S.favs.some(f=>f[0]===a&&f[1]===b)){toast("Already a favourite");return}S.favs.push([a,b]);ls.set("favs",S.favs);toast("Added "+a+" → "+b);renderConv();renderFavs()}
-$("fav").addEventListener("click",()=>{const[a,b]=S.pair;const i=S.favs.findIndex(f=>f[0]===a&&f[1]===b);if(i>=0){S.favs.splice(i,1);ls.set("favs",S.favs);toast("Removed");renderConv();renderFavs()}else addFav()});
+$("fav").addEventListener("click",()=>{if(cur==="multi"){toggleMfav();return}const[a,b]=S.pair;const i=S.favs.findIndex(f=>f[0]===a&&f[1]===b);if(i>=0){S.favs.splice(i,1);ls.set("favs",S.favs);toast("Removed");renderConv();renderFavs()}else addFav()});
 $("fadd").addEventListener("click",addFav);
 function renderFavs(){$("flist").innerHTML=S.favs.length?S.favs.map((f,i)=>`<div class="li"><span class="flag">${INFO[f[0]].f}</span><button class="t" data-go="${i}" style="text-align:left"><b>${f[0]} → ${f[1]}${i<4?' <small style="color:var(--acc2);font-size:12px">QUICK</small>':""}</b><span>1 ${f[0]} = ${fmtRate(rate(f[0],f[1]))} ${f[1]}</span></button><button class="sm" data-up="${i}" aria-label="Move up" ${i?"":"disabled"}>↑</button><button class="sm" data-del="${i}" aria-label="Remove">✕</button></div>`).join(""):`<p class="hint">No favourites yet.</p>`}
 $("flist").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;const d=b.dataset;
@@ -271,6 +285,7 @@ function closePick(){$("sheet").classList.remove("show");pickT=null;$("sq").blur
 $("sclose").addEventListener("click",closePick);$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closePick()});
 
 /* rates */
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
 async function fetchJSON(url){const ctl=new AbortController();const t=setTimeout(()=>ctl.abort(),8000);try{const r=await fetch(url,{signal:ctl.signal});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(t)}}
 async function getJSON(path){let err;for(const b of API){try{return await fetchJSON(b+path)}catch(e){err=e}}throw err||new Error("fail")}
 /* free currency snapshots with 150+ currencies (incl. EGP), one file per day */
@@ -288,6 +303,39 @@ async function loadRates(manual){$("refresh").classList.add("spin");
 function status(){const t=src==="live"?"Live · "+rates.date:src==="saved"?"Saved · "+rates.date:"Approx. offline rates";$("src").textContent=t;$("stat").textContent=cur==="conv"?(src==="live"?rates.date:src==="saved"?"saved "+rates.date:"offline"):""}
 $("refresh").addEventListener("click",()=>loadRates(true));
 
+/* heart, multi sets, history, backup */
+function setHeart(on){$("fav").classList.toggle("on",on);$("fav").querySelector("path").setAttribute("fill",on?"currentColor":"none")}
+function toggleMfav(){const k=S.multi.join();const i=S.mfavs.findIndex(f=>f.join()===k);if(i>=0){S.mfavs.splice(i,1);toast("Set removed")}else{S.mfavs.push([...S.multi]);toast("Set saved to favourites")}ls.set("mfavs",S.mfavs);renderMulti();renderMfavs()}
+function renderMfavs(){$("mflist").innerHTML=S.mfavs.length?S.mfavs.map((f,i)=>`<div class="li"><button class="t" data-mgo="${i}" style="text-align:left"><b>${f.map(c=>INFO[c].f).join(" ")}</b><span>${f.join(" · ")}</span></button><button class="sm" data-mdel="${i}" aria-label="Remove set">✕</button></div>`).join(""):""}
+$("mflist").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.mdel){S.mfavs.splice(+b.dataset.mdel,1);ls.set("mfavs",S.mfavs);renderMfavs();return}if(b.dataset.mgo){S.multi=[...S.mfavs[+b.dataset.mgo]];ls.set("multi",S.multi);go("multi")}});
+let histT;function schedHist(){clearTimeout(histT);histT=setTimeout(logHist,2500)}
+function logHist(){clearTimeout(histT);if(cur!=="conv"&&cur!=="multi")return;const v=evaluate(expr);if(!isFinite(v)||v===0)return;
+ const c=cur==="multi"?[...S.multi]:[...S.pair];const am=c.map(x=>x===c[act]?v:v*rate(c[act],x));
+ const e={m:cur,c,a:act,v,am,t:Date.now()};const l=S.hist[0];if(l&&l.m===e.m&&l.a===e.a&&l.v===e.v&&l.c.join()===e.c.join())return;
+ S.hist.unshift(e);if(S.hist.length>100)S.hist.length=100;ls.set("hist",S.hist);if(cur==="set")renderHist()}
+function histText(e){const f=x=>fmt(x,S.dec);if(e.m==="conv")return`${f(e.am[e.a])} ${e.c[e.a]} → ${f(e.am[1-e.a])} ${e.c[1-e.a]}`;return`${f(e.am[e.a])} ${e.c[e.a]} = `+e.c.map((x,i)=>i===e.a?null:`${f(e.am[i])} ${x}`).filter(Boolean).join(" · ")}
+function renderHist(){const h=S.hist.slice(0,40);$("hlist").innerHTML=h.length?h.map((e,i)=>`<button class="hl" data-h="${i}"><b>${esc(histText(e))}</b><span>${e.m==="multi"?"Multi convert":"Convert"} · ${new Date(e.t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</span></button>`).join(""):`<p class="small">No conversions yet.</p>`;$("hclear").textContent="Clear history";$("hclear").dataset.arm=""}
+$("hlist").addEventListener("click",e=>{const b=e.target.closest("[data-h]");if(!b)return;const h=S.hist[+b.dataset.h];if(!h)return;
+ if(h.m==="multi"){S.multi=[...h.c];ls.set("multi",S.multi)}else{S.pair=[...h.c];ls.set("pair",S.pair)}
+ ST[h.m]={act:h.a,expr:String(+h.v.toFixed(10)),fresh:true};go(h.m)});
+$("hclear").addEventListener("click",()=>{const b=$("hclear");if(!S.hist.length)return;if(!b.dataset.arm){b.dataset.arm="1";b.textContent="Tap again to delete all history";return}S.hist=[];ls.set("hist",[]);renderHist();toast("History cleared")});
+const okC=c=>typeof c==="string"&&c in INFO;
+$("bexp").addEventListener("click",async()=>{const data=JSON.stringify({app:"fxcalc",v:1,saved:new Date().toISOString(),pair:S.pair,favs:S.favs,multi:S.multi,mfavs:S.mfavs,hist:S.hist,theme:S.theme,dec:S.dec},null,1);
+ const name="fxcalc-backup-"+ymd(new Date())+".json";
+ try{const file=new File([data],name,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:"FX Calc backup"});return}}catch(e){if(e&&e.name==="AbortError")return}
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([data],{type:"application/json"}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)});
+$("bimp").addEventListener("click",()=>$("bfile").click());
+$("bfile").addEventListener("change",async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+ try{const d=JSON.parse(await f.text());if(d.app!=="fxcalc")throw 0;
+  const pairOk=p=>Array.isArray(p)&&p.length===2&&p.every(okC);const setOk=p=>Array.isArray(p)&&p.length===4&&p.every(okC);
+  if(pairOk(d.pair))S.pair=d.pair;if(Array.isArray(d.favs))S.favs=d.favs.filter(pairOk);if(setOk(d.multi))S.multi=d.multi;if(Array.isArray(d.mfavs))S.mfavs=d.mfavs.filter(setOk);
+  if(Array.isArray(d.hist))S.hist=d.hist.filter(h=>h&&(h.m==="conv"||h.m==="multi")&&Array.isArray(h.c)&&h.c.every(okC)&&Array.isArray(h.am)&&h.am.every(x=>typeof x==="number")&&typeof h.v==="number"&&Number.isInteger(h.a)&&typeof h.t==="number").slice(0,100);
+  if(["auto","light","dark"].includes(d.theme))S.theme=d.theme;if([2,3,4].includes(d.dec))S.dec=d.dec;
+  for(const k of["pair","favs","multi","mfavs","hist","theme","dec"])ls.set(k,S[k]);
+  applyTheme();$("dec").value=S.dec;renderConv();renderFavs();renderMfavs();renderHist();toast("Backup restored")}
+ catch(err){toast("That file isn't an FX Calc backup")}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")logHist()});
+
 /* settings */
 const TH=[["auto","Auto"],["light","Light"],["dark","Dark"]];
 $("theme").innerHTML=TH.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join("");
@@ -299,11 +347,11 @@ $("dec").value=S.dec;$("dec").addEventListener("change",e=>{S.dec=+e.target.valu
 let cur="conv";const TT={conv:"Convert",multi:"Multi convert",favs:"Favourites",set:"Settings"};
 /* each calculator screen keeps its own amount */
 const ST={conv:{act:0,expr:"0",fresh:true},multi:{act:0,expr:"0",fresh:true}};
-function go(v){if(ST[cur]){ST[cur]={act,expr,fresh}}if(ST[v]){({act,expr,fresh}=ST[v])}
- cur=v;for(const s of document.querySelectorAll(".view"))s.classList.toggle("show",s.id==="v-"+v);for(const b of document.querySelectorAll("nav button"))b.classList.toggle("on",b.dataset.v===v);$("ttl").textContent=TT[v];$("fav").style.visibility=v==="conv"?"visible":"hidden";status();if(v==="multi")renderMulti();if(v==="conv"){renderConv();sizePad()}if(v==="favs")renderFavs()}
+function go(v){if(ST[cur]&&v!==cur)logHist();if(ST[cur]){ST[cur]={act,expr,fresh}}if(ST[v]){({act,expr,fresh}=ST[v])}
+ cur=v;for(const s of document.querySelectorAll(".view"))s.classList.toggle("show",s.id==="v-"+v);for(const b of document.querySelectorAll("nav button"))b.classList.toggle("on",b.dataset.v===v);$("ttl").textContent=TT[v];$("fav").style.visibility=v==="conv"||v==="multi"?"visible":"hidden";status();if(v==="multi")renderMulti();if(v==="conv"){renderConv();sizePad()}if(v==="favs")renderFavs();if(v==="set")renderHist()}
 
 /* four-currency converter */
-function renderMulti(){const m=S.multi,base=m[act],v=evaluate(expr);const hasOp=/[+×÷]|.-/.test(expr.replace(/^-/,""));
+function renderMulti(){const m=S.multi,base=m[act],v=evaluate(expr);setHeart(S.mfavs.some(f=>f.join()===m.join()));const hasOp=/[+×÷]|.-/.test(expr.replace(/^-/,""));
  $("quad").innerHTML=m.map((c,i)=>{const on=i===act;const amt=on?(hasOp?fmt(v,S.dec):pretty(expr)):fmt(v*rate(base,c),S.dec);
   const sub=on?(hasOp?expr.replace(/-/g,"−"):"Typing here"):`1 ${base} = ${fmtRate(rate(base,c))}`;
   const fs=Math.max(17,Math.min(30,Math.floor(30*8/Math.max(8,amt.length))));
@@ -319,7 +367,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTheme)
 /* keypad: same size and position on every calculator screen, measured from the main screen */
 function sizePad(){const v=$("v-conv");if(!v.classList.contains("show"))return;const used=$("conv").offsetHeight+$("quick").offsetHeight;const h=Math.max(230,v.clientHeight-used);document.documentElement.style.setProperty("--padh",h+"px")}
 addEventListener("resize",()=>setTimeout(sizePad,50));if(document.fonts)document.fonts.ready.then(sizePad);
-applyTheme();renderConv();renderFavs();status();sizePad();loadRates(false);
+applyTheme();renderConv();renderFavs();renderMfavs();status();sizePad();loadRates(false);
 /* refresh again whenever the app is reopened from the background; last good rates stay saved */
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadRates(false)});
 addEventListener("online",()=>loadRates(false));
