@@ -9,8 +9,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="FX Calc">
-<meta name="theme-color" content="#121826" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" id="tc" content="#1f2633">
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' fill='%23121826'/%3E%3Ccircle cx='90' cy='90' r='58' fill='%234fbf8b'/%3E%3Cpath d='M62 78h48l-12-12M118 102H70l12 12' stroke='%23121826' stroke-width='11' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
@@ -29,7 +28,7 @@ button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-o
 </head>
 <body>
 <style>
-#app{position:fixed;top:0;left:0;right:0;height:100vh;height:100lvh;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 0;max-width:560px;margin:0 auto}
+#app{position:fixed;top:0;bottom:0;left:0;right:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 0;max-width:560px;margin:0 auto}
 header{display:flex;align-items:center;gap:8px;padding:10px 16px 6px}
 header h1{font-size:22px;font-weight:800;margin:0;flex:1;letter-spacing:-.01em}
 .ib{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;color:var(--mute)}
@@ -264,7 +263,7 @@ function renderPick(){const q=$("sq").value.trim().toLowerCase();const sel=pickM
 $("sq").addEventListener("input",renderPick);
 $("slist").addEventListener("click",e=>{const b=e.target.closest("[data-c]");if(!b)return;const c=b.dataset.c;if(pickM==="multi"){const m=S.multi,j=m.indexOf(c);if(j>=0&&j!==pickI)m[j]=m[pickI];m[pickI]=c;ls.set("multi",m);closePick();renderMulti();return}const p=[...S.pair];if(p[1-pickI]===c)p[1-pickI]=p[pickI];p[pickI]=c;closePick();setPair(p);if(pickT)pickT(c)});
 let pickT=null;
-function closePick(){$("sheet").classList.remove("show");pickT=null;$("sq").blur();setTimeout(fit,350)}
+function closePick(){$("sheet").classList.remove("show");pickT=null;$("sq").blur()}
 $("sclose").addEventListener("click",closePick);$("sheet").addEventListener("click",e=>{if(e.target.id==="sheet")closePick()});
 
 /* rates */
@@ -288,7 +287,7 @@ $("refresh").addEventListener("click",()=>loadRates(true));
 /* settings */
 const TH=[["auto","Auto"],["light","Light"],["dark","Dark"]];
 $("theme").innerHTML=TH.map(([k,l])=>`<button data-t="${k}">${l}</button>`).join("");
-function applyTheme(){const r=document.documentElement;if(S.theme==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",S.theme);for(const b of $("theme").children)b.classList.toggle("on",b.dataset.t===S.theme)}
+function applyTheme(){const r=document.documentElement;if(S.theme==="auto")r.removeAttribute("data-theme");else r.setAttribute("data-theme",S.theme);const dk=S.theme==="dark"||(S.theme==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);$("tc").setAttribute("content",dk?"#1f2633":"#ffffff");for(const b of $("theme").children)b.classList.toggle("on",b.dataset.t===S.theme)}
 $("theme").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;S.theme=b.dataset.t;ls.set("theme",S.theme);applyTheme()});
 $("dec").value=S.dec;$("dec").addEventListener("change",e=>{S.dec=+e.target.value;ls.set("dec",S.dec);renderConv()});
 
@@ -312,10 +311,7 @@ document.querySelector("nav").addEventListener("click",e=>{const b=e.target.clos
 /* keyboard support */
 addEventListener("keydown",e=>{if($("sheet").classList.contains("show")){if(e.key==="Escape")closePick();return}const m={"*":"×","/":"÷","Enter":"=","Backspace":"back","Escape":"C"};const k=m[e.key]||e.key;if((cur==="conv"||cur==="multi")&&("0123456789.+-×÷=".includes(k)&&k.length===1||k==="back"||k==="C")){e.preventDefault();press(k)}});
 
-/* Home Screen app: always fill the whole physical screen (works around iOS 26 short-viewport bug) */
-function fit(){const sa=navigator.standalone||matchMedia("(display-mode: standalone)").matches;const app=$("app");
- if(sa&&matchMedia("(orientation: portrait)").matches){app.style.height=Math.max(screen.height,innerHeight)+"px"}else app.style.height=""}
-fit();addEventListener("resize",fit);addEventListener("orientationchange",()=>setTimeout(fit,300));
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTheme);
 applyTheme();renderConv();renderFavs();status();loadRates(false);
 /* refresh again whenever the app is reopened from the background; last good rates stay saved */
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadRates(false)});
