@@ -66,7 +66,7 @@ header h1{font-size:22px;font-weight:800;margin:0;flex:1;letter-spacing:-.01em}
 .qf b{display:block;font-size:15px}
 .qf.cur-on{outline:2px solid var(--acc)}
 .qf.empty{color:var(--mute);font-weight:500;border:1.5px dashed var(--line);background:none}
-.pad{flex:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:9px;padding:12px 16px 30px;min-height:240px}
+.pad{flex:none;height:var(--padh,52%);margin-top:auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:1fr;gap:9px;padding:12px 16px 30px}
 .pad button{background:var(--key);border-radius:18px;font-size:clamp(24px,7vw,32px);font-weight:500}
 .pad button:active{background:var(--keyp)}
 .pad .op{background:var(--acc);color:var(--accink);font-weight:600}
@@ -90,8 +90,8 @@ header h1{font-size:22px;font-weight:800;margin:0;flex:1;letter-spacing:-.01em}
 .seg{display:flex;background:var(--card);border-radius:14px;padding:4px;gap:4px;margin:10px 0}
 .seg button{flex:1;padding:9px 0;border-radius:10px;font-weight:600;font-size:15px;color:var(--mute);min-height:40px}
 .seg button.on{background:var(--acc);color:var(--accink)}
-#quad{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px}
-.q{background:var(--card);border-radius:22px;padding:12px 14px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:0;border:2px solid transparent}
+#quad{flex:1;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:10px;padding:0 16px}
+.q{background:var(--card);border-radius:22px;padding:12px 14px 10px;text-align:left;display:flex;flex-direction:column;gap:2px;justify-content:center;min-height:0;border:2px solid transparent}
 .q.act{border-color:var(--acc)}
 .q .qh{display:flex;align-items:center;gap:8px}
 .q .flag{width:34px;height:34px;font-size:22px}
@@ -100,11 +100,9 @@ header h1{font-size:22px;font-weight:800;margin:0;flex:1;letter-spacing:-.01em}
 .q.act .qa{color:var(--acc2)}
 .q .qn{font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .q .qx{font-size:13px;color:var(--mute);height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#mhint{font-size:13px;color:var(--mute);padding:8px 18px 0;text-align:center}
 </style>
 <section class="view" id="v-multi">
 <div id="quad"></div>
-<div id="mhint">Tap a box to type in it · tap its flag to change currency</div>
 <div class="pad" id="pad2"></div>
 </section>
 
@@ -296,7 +294,7 @@ let cur="conv";const TT={conv:"Convert",multi:"Multi convert",favs:"Favourites",
 /* each calculator screen keeps its own amount */
 const ST={conv:{act:0,expr:"0",fresh:true},multi:{act:0,expr:"0",fresh:true}};
 function go(v){if(ST[cur]){ST[cur]={act,expr,fresh}}if(ST[v]){({act,expr,fresh}=ST[v])}
- cur=v;for(const s of document.querySelectorAll(".view"))s.classList.toggle("show",s.id==="v-"+v);for(const b of document.querySelectorAll("nav button"))b.classList.toggle("on",b.dataset.v===v);$("ttl").textContent=TT[v];$("fav").style.visibility=v==="conv"?"visible":"hidden";status();if(v==="multi")renderMulti();if(v==="conv")renderConv();if(v==="favs")renderFavs()}
+ cur=v;for(const s of document.querySelectorAll(".view"))s.classList.toggle("show",s.id==="v-"+v);for(const b of document.querySelectorAll("nav button"))b.classList.toggle("on",b.dataset.v===v);$("ttl").textContent=TT[v];$("fav").style.visibility=v==="conv"?"visible":"hidden";status();if(v==="multi")renderMulti();if(v==="conv"){renderConv();sizePad()}if(v==="favs")renderFavs()}
 
 /* four-currency converter */
 function renderMulti(){const m=S.multi,base=m[act],v=evaluate(expr);const hasOp=/[+×÷]|.-/.test(expr.replace(/^-/,""));
@@ -312,7 +310,10 @@ document.querySelector("nav").addEventListener("click",e=>{const b=e.target.clos
 addEventListener("keydown",e=>{if($("sheet").classList.contains("show")){if(e.key==="Escape")closePick();return}const m={"*":"×","/":"÷","Enter":"=","Backspace":"back","Escape":"C"};const k=m[e.key]||e.key;if((cur==="conv"||cur==="multi")&&("0123456789.+-×÷=".includes(k)&&k.length===1||k==="back"||k==="C")){e.preventDefault();press(k)}});
 
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",applyTheme);
-applyTheme();renderConv();renderFavs();status();loadRates(false);
+/* keypad: same size and position on every calculator screen, measured from the main screen */
+function sizePad(){const v=$("v-conv");if(!v.classList.contains("show"))return;const used=$("conv").offsetHeight+$("quick").offsetHeight;const h=Math.max(230,v.clientHeight-used);document.documentElement.style.setProperty("--padh",h+"px")}
+addEventListener("resize",()=>setTimeout(sizePad,50));if(document.fonts)document.fonts.ready.then(sizePad);
+applyTheme();renderConv();renderFavs();status();sizePad();loadRates(false);
 /* refresh again whenever the app is reopened from the background; last good rates stay saved */
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")loadRates(false)});
 addEventListener("online",()=>loadRates(false));
